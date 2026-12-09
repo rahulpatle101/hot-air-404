@@ -49,9 +49,9 @@ const VOLUME = /* glsl */ `
       vec3 p = ro + rd * dt * (float(i) + jitter);
       float gate = 1.0 - smoothstep(halfOpen * 0.5, halfOpen * 1.3 + 0.45, abs(p.x));
       float fog = fbm(p * vec3(1.1, 0.55, 1.1) + vec3(0.0, -uTime * 0.18, uTime * 0.05));
-      float shafts = pow(0.5 + 0.5 * sin(p.x * 5.0 + sin(p.y * 0.9 + uTime * 0.3) * 1.1 + p.z * 1.5), 3.0);
+      float shafts = pow(max(0.0, 0.5 + 0.5 * sin(p.x * 5.0 + sin(p.y * 0.9 + uTime * 0.3) * 1.1 + p.z * 1.5)), 3.0);
       float dens = gate * (0.35 + fog * 0.75 + shafts * 0.35);
-      float core = exp(-pow(abs(p.x) / (halfOpen * 0.55 + 0.06), 2.0) * 1.5);   // hot centre of the slot, gaussian
+      float cx_ = abs(p.x) / (halfOpen * 0.55 + 0.06); float core = exp(-cx_ * cx_ * 1.5);   // hot centre of the slot, gaussian
       acc += uColor * dens * illum(p, halfOpen) * dt * 2.1;
       acc += mix(uColor, vec3(1.0, 0.93, 0.82), 0.55) * core * fog * illum(p, halfOpen) * dt * 1.6;
     }
@@ -71,7 +71,8 @@ const SPILL = /* glsl */ `
     vec2 p = (vUv - 0.5) * vec2(${(W * 3).toFixed(2)}, ${(H * 1.8).toFixed(2)});
     p.y += ${(H * 0.1).toFixed(2)};
     float wx = ${(W * 0.5).toFixed(2)} * max(uOpen, 0.1) + 0.6;
-    float g = exp(-pow(max(abs(p.x) - wx * 0.4, 0.0) / wx, 2.0) * 2.2 - pow(p.y / ${(H * 0.75).toFixed(2)}, 2.0) * 1.6);
+    float gx = max(abs(p.x) - wx * 0.4, 0.0) / wx, gy = p.y / ${(H * 0.75).toFixed(2)};
+    float g = exp(-gx * gx * 2.2 - gy * gy * 1.6);
     float edge = smoothstep(0.5, 0.38, abs(vUv.x - 0.5)) * smoothstep(0.5, 0.38, abs(vUv.y - 0.5));
     gl_FragColor = vec4(uColor * g * edge * uStrength, 1.0);
   }`

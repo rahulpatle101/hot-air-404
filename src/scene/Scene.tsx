@@ -64,6 +64,8 @@ function ProgressDriver() {
   return null
 }
 
+const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
 function Effects() {
   const ca = useRef<any>(null)
   const bloom = useRef<any>(null)
@@ -74,7 +76,8 @@ function Effects() {
     if (bloom.current) bloom.current.intensity = 1.15 - live.progress * 0.75 // bright day needs less bloom
   })
   return (
-    <EffectComposer multisampling={4}>
+    // MSAA on float buffers flickers black on some mobile GPUs; phones' pixel density covers the edges anyway
+    <EffectComposer multisampling={COARSE ? 0 : 4}>
       <Bloom ref={bloom} mipmapBlur luminanceThreshold={0.85} luminanceSmoothing={0.2} intensity={1.15} radius={0.72} />
       <ChromaticAberration ref={ca} offset={new THREE.Vector2(0, 0)} radialModulation={false} modulationOffset={0} />
       <Noise opacity={0.045} />
@@ -109,10 +112,13 @@ export function Scene() {
   // drei counts every "still fast" check as a flip, which forced a 1× fallback after ~10s even at a steady 120fps.
   // Count only real resolution changes; after a few genuine flip-flops, settle on the lower step.
   const flips = useRef({ dpr: maxDpr, n: 0 })
+  // Every change re-allocates the reflector and composer buffers (a black frame), so phones — which hover near the
+  // threshold — only ever step down, at most twice; desktop keeps the two-way hysteresis.
   const step = (delta: number) => {
     const f = flips.current
+    if (mobile && delta > 0) return
     const next = Math.min(maxDpr, Math.max(1, +(f.dpr + delta).toFixed(2)))
-    if (next === f.dpr || f.n >= 6) return
+    if (next === f.dpr || f.n >= (mobile ? 2 : 6)) return
     f.dpr = next
     f.n++
     setDpr(next)
@@ -120,6 +126,8 @@ export function Scene() {
   return (
     <Canvas
       dpr={dpr}
+      // mobile toolbars show/hide and nudge the viewport: settle before resizing (each resize rebuilds buffers)
+      resize={{ debounce: { scroll: 50, resize: mobile ? 250 : 0 } }}
       camera={{ position: CAMERA.pos.toArray(), fov: CAMERA.fov, near: 0.1, far: 200 }}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       aria-hidden="true"

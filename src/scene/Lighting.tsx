@@ -234,9 +234,9 @@ export function DoorBeam() {
         void main(){
           vec2 p = vUv - vec2(0.5, 0.42);
           // tall core (light through the opening) + wide soft scatter in the mist
-          float core = exp(-pow(p.x / 0.07, 2.0) - pow(p.y / 0.26, 2.0));
-          float wide = exp(-pow(p.x / 0.26, 2.0) - pow(p.y / 0.3, 2.0));
-          float ground = exp(-pow(p.x / 0.42, 2.0) - pow((vUv.y - 0.06) / 0.05, 2.0)); // hugging the water line
+          float core = exp(-(p.x / 0.07) * (p.x / 0.07) - (p.y / 0.26) * (p.y / 0.26));
+          float wide = exp(-(p.x / 0.26) * (p.x / 0.26) - (p.y / 0.3) * (p.y / 0.3));
+          float gy = (vUv.y - 0.06) / 0.05; float ground = exp(-(p.x / 0.42) * (p.x / 0.42) - gy * gy); // hugging the water line
           float win = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x) * smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.7, vUv.y);
           gl_FragColor = vec4(uColor * (core * 0.5 + wide * 0.35 + ground * 0.3) * uStrength * win, 1.0);
         }`,

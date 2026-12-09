@@ -340,7 +340,7 @@ export function Ripples() {
           float d = length(vUv - 0.5) * 2.0 * ${RIPPLE_R.toFixed(2)};
           float r = 0.03 + vAge * 0.34 * (1.0 - vAge * 0.09);
           float w = 0.010 + vAge * 0.012;
-          float ring = exp(-pow((d - r) / w, 2.0)) + 0.45 * exp(-pow((d - r * 0.6) / w, 2.0));
+          float k1 = (d - r) / w, k2 = (d - r * 0.6) / w; float ring = exp(-k1 * k1) + 0.45 * exp(-k2 * k2);
           float fade = exp(-vAge * 1.15) * smoothstep(${RIPPLE_R.toFixed(2)}, ${(RIPPLE_R * 0.55).toFixed(2)}, d);
           gl_FragColor = vec4(uColor * ring * fade * vAmp * 0.55, 1.0);
         }`,

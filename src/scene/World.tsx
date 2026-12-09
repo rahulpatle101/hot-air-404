@@ -24,7 +24,7 @@ export function useSkyMaterial() {
           uniform vec3 uTop; uniform vec3 uBottom; varying vec3 vDir;
           void main() {
             float h = clamp(vDir.y * 1.6 + 0.08, 0.0, 1.0);
-            vec3 c = mix(uBottom, uTop, pow(h, 0.7));
+            vec3 c = mix(uBottom, uTop, pow(clamp(h, 0.0, 1.0), 0.7));
             gl_FragColor = vec4(c, 1.0);
             #include <colorspace_fragment>
           }`,

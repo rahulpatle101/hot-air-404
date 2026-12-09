@@ -150,7 +150,7 @@ const BEAM = /* glsl */ `
   uniform vec3 uColor; uniform float uA; varying vec2 vUv;
   void main(){
     float x = abs(vUv.x - 0.5) * 2.0;
-    float a = exp(-x * x * 6.0) * pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.04, vUv.y);
+    float a = exp(-x * x * 6.0) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.04, vUv.y);
     gl_FragColor = vec4(uColor * a * uA, 1.0);
   }`
 function HomeBeam({ on }: { on: () => number }) {

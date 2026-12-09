@@ -107,7 +107,7 @@ const BANK = /* glsl */ `
       a *= 0.85;
     } else {
       // island silhouette: a low mound, and (kind 2) a lone tree on top
-      float mound = 0.06 + 0.32 * exp(-pow((x - 0.5) * 3.2, 2.0)) * (0.8 + 0.2 * vnoise(vec3(x * 18.0, uSeed, 0.0)));
+      float mound = 0.06 + 0.32 * exp(-((x - 0.5) * 3.2) * ((x - 0.5) * 3.2)) * (0.8 + 0.2 * vnoise(vec3(x * 18.0, uSeed, 0.0)));
       float land = step(y, mound) * edge;
       float tree = 0.0;
       if (uKind > 1.5) {
