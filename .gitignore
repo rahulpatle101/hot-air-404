@@ -1,0 +1,23 @@
+# dependencies & builds
+node_modules
+dist
+*.tsbuildinfo
+
+# env (keep .env.example)
+.env
+.env.local
+.env.*.local
+
+# large media, recordings and exports (kept locally, not in the repo)
+media/
+video/
+exports/
+
+# working notes
+IDEAS.md
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.log

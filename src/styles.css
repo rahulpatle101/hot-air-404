@@ -1,0 +1,220 @@
+@font-face { font-family: 'Geist'; src: url('/fonts/Geist-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Fraunces'; src: url('/fonts/Fraunces-Variable.ttf') format('truetype'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Fraunces'; src: url('/fonts/Fraunces-Italic-Variable.ttf') format('truetype'); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Geist Mono'; src: url('/fonts/GeistMono-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --ink: #eef0f6;
+  --ink-dim: rgba(238, 240, 246, 0.6);
+  --glow: #ffb23f;
+  --night: #05060e;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body, #root { height: 100%; background: var(--night); color: var(--ink); overflow: hidden; }
+body { font-family: 'Geist', system-ui, sans-serif; -webkit-font-smoothing: antialiased; touch-action: none; }
+canvas { display: block; }
+.mono { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app { position: fixed; inset: 0; }
+.app > canvas, .app > div:first-child { position: absolute !important; inset: 0; }
+
+/* HUD — quiet, the scene is the hero. Ink color inverts as the world brightens. */
+.hud { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 22px 28px; pointer-events: none; z-index: 10; transition: color 1.2s ease, opacity .6s ease; }
+.hud.top { top: 0; }
+.hud.bottom { bottom: 0; align-items: flex-end; }
+.hud.bottom.hide { opacity: 0; }
+.hud a, .hud button { pointer-events: auto; }
+.home-link { color: inherit; text-decoration: none; font-size: 14px; font-weight: 500; padding: 8px 14px; border: 1px solid currentColor; border-radius: 999px; opacity: .85; transition: opacity .2s, background .2s; }
+.home-link:hover, .home-link:focus-visible { opacity: 1; background: rgba(255,255,255,.08); }
+.right { display: flex; align-items: center; gap: 18px; }
+.assist { display: flex; gap: 8px; }
+.kbd-throw { position: absolute; left: -9999px; }
+.kbd-throw:focus-visible { position: static; font: 500 12px 'Geist'; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--glow); background: rgba(0,0,0,.4); color: var(--ink); }
+.clear-all { background: none; color: inherit; border: 1px solid currentColor; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.phase-done .hud, .phase-leaving .hud { color: #1c1a24; }
+:focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
+
+/* Balloon captions (blueprint labels) */
+
+/* Beat 3 — relief */
+.relief { position: absolute; left: clamp(24px, 8vw, 140px); top: 20vh; max-width: 46vw; z-index: 20; text-align: left; color: #1c1a24; opacity: 0; transform: translateY(14px); pointer-events: none; transition: opacity 1.2s ease .2s, transform 1.4s cubic-bezier(.2,.8,.2,1) .2s; }
+.relief.show { opacity: 1; transform: none; pointer-events: auto; }
+.relief .eyebrow { opacity: .55; margin-bottom: 18px; }
+.relief h2 { font-weight: 500; font-size: clamp(44px, 7vw, 96px); letter-spacing: -0.035em; line-height: 1; }
+.relief .sub { margin-top: 16px; font-size: 17px; opacity: .65; }
+
+/* the exit: you walk into the door's light, so the page turns warm, not white */
+.whiteout { position: absolute; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 55%, #fff8ec 0%, #ffe7c2 60%, #ffd9a6 100%); opacity: 0; pointer-events: none; transition: opacity .9s cubic-bezier(.5,0,.75,0) 1.15s; }
+.whiteout.on { opacity: 1; }
+
+.fallback { min-height: 100vh; display: grid; place-content: center; gap: 14px; text-align: center; font-family: 'Geist', system-ui, sans-serif; }
+.fallback a { color: #ffb23f; }
+
+@media (max-width: 640px) {
+  .hud { padding: 16px; }
+  .hud.bottom { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+@media (max-width: 640px) {
+  .relief { left: 20px; right: 20px; max-width: none; top: 9vh; }
+  .relief .eyebrow { margin-bottom: 12px; }
+  .relief .door-hint { margin-top: 14px; }
+}
+.phase-leaving .relief { opacity: 0; transform: translateY(-10px); transition: opacity .5s ease, transform .6s ease; pointer-events: none; }
+
+/* Beat 1 — signal lost (canvas) */
+.intro { position: absolute; inset: 0; z-index: 30; background: #04050B; transition: opacity .85s cubic-bezier(.4,0,.2,1); }
+.intro.out { opacity: 0; pointer-events: none; }
+.intro.hold { background: transparent; } /* the dots → world hand-off paints its own backdrop over the live scene */
+.phase-play .intro.hold { pointer-events: none; }
+.hud-wait .hud.bottom { opacity: 0; }
+.hud .mono { transition: opacity .7s ease; }
+.intro-canvas { display: block; cursor: pointer; }
+.phase-glitch .hud.top { z-index: 31; } /* Home stays reachable during the intro */
+.phase-glitch .hud.bottom { opacity: 0; }
+
+/* variant lab (dev / ?lab only) */
+.lab { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.lab-row { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(10,12,24,.55); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); }
+.lab-name { padding: 0 8px 0 10px; color: rgba(255,255,255,.55); }
+.lab button { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 999px; color: rgba(255,255,255,.75); }
+.lab button b { color: #FFB23F; font-weight: 600; margin-right: 2px; }
+.lab button:hover { background: rgba(255,255,255,.08); }
+.lab button.on { background: rgba(255,255,255,.92); color: #0A0C18; }
+.lab button.on b { color: #C2410C; }
+
+/* blueprint aim annotation (throw variant B) */
+.aim-wrap { pointer-events: none; }
+.aim-tag { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-left: 1px solid #FF5A1F; font-family: 'Geist Mono', monospace; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,230,210,.8); white-space: nowrap; transform: translateY(-100%); transition: opacity .15s; }
+.aim-tag b { color: #FF5A1F; font-weight: 600; }
+.aim-tag[data-state='in'] { border-color: #FFD08A; }
+.aim-tag[data-state='in'] b { color: #FFD08A; }
+
+/* ---------- Relief · homecoming (Wave 3, 2026-12-09) ---------- */
+/* shared: letters that rise in */
+.rise > span { display: inline-block; opacity: 0; transform: translateY(.35em); filter: blur(6px); animation: rise .9s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes rise { to { opacity: 1; transform: none; filter: none; } }
+
+/* the door is the button */
+.relief .eyebrow { opacity: .5; }
+.relief h2 { min-height: 1em; }
+.relief .sub { opacity: 0; animation: fadeIn 1s ease 2.4s forwards; }
+.door-hint { margin-top: 30px; opacity: 0; color: #8a5a1c; animation: fadeIn 1s ease 3.2s forwards; }
+.relief:not(.show) .sub, .relief:not(.show) .door-hint { animation: none; }
+@keyframes fadeIn { to { opacity: 1; } }
+@keyframes fadeInDim { to { opacity: .65; } }
+.relief.show .sub { animation-name: fadeInDim; }
+.door-hit { position: absolute; left: 0; top: 0; z-index: 21; background: none; border: 0; padding: 0; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 1s ease 3s; color: #b8701c; }
+.door-hit.show { opacity: 1; pointer-events: auto; }
+.phase-leaving .door-hit { opacity: 0; transition: opacity .4s; }
+.door-hit:focus-visible { outline: none; }
+.door-hit .br { position: absolute; width: 18px; height: 18px; border: 0 solid currentColor; opacity: .55; transition: all .45s cubic-bezier(.2,.8,.2,1); animation: breathe 2.8s ease-in-out infinite; }
+.door-hit .tl { left: 0; top: 0; border-width: 1.5px 0 0 1.5px; }
+.door-hit .tr { right: 0; top: 0; border-width: 1.5px 1.5px 0 0; }
+.door-hit .bl { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px; }
+.door-hit .br_ { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
+@keyframes breathe { 50% { opacity: .9; } }
+.door-hit:hover .br, .door-hit:focus-visible .br { opacity: 1; width: 26px; height: 26px; animation: none; color: #ffb23f; }
+.door-hit:hover .tl, .door-hit:focus-visible .tl { left: 8%; top: 5%; }
+.door-hit:hover .tr, .door-hit:focus-visible .tr { right: 8%; top: 5%; }
+.door-hit:hover .bl, .door-hit:focus-visible .bl { left: 8%; bottom: 5%; }
+.door-hit:hover .br_, .door-hit:focus-visible .br_ { right: 8%; bottom: 5%; }
+.door-label { position: absolute; left: 50%; top: -26px; transform: translate(-50%, 6px); white-space: nowrap; color: #6b4210; background: rgba(255,246,232,.85); padding: 5px 10px; border-radius: 999px; box-shadow: 0 0 0 1px rgba(255,178,63,.6); opacity: 0; transition: all .35s cubic-bezier(.2,.8,.2,1); }
+.door-hit:hover .door-label, .door-hit:focus-visible .door-label { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise > span { animation-duration: .01s; animation-delay: 0s !important; }
+}
+
+/* ---------- HUD · blueprint sheet (Wave 3, 2026-12-09): the aim's drafting language everywhere ---------- */
+.callout2 { position: relative; transform: translate(-100%, -100%); padding: 0 34px 22px 0; white-space: nowrap; font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: .14em; color: rgba(255,214,150,.95); opacity: 0; transition: opacity 1s ease; pointer-events: none; user-select: none; }
+.c2-line { position: absolute; right: 0; bottom: 0; width: 40px; height: 1px; background: currentColor; opacity: .7; transform-origin: right center; transform: rotate(33deg); }
+.c2-dot { position: absolute; right: -2.5px; bottom: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+.app { --b: 226,232,255; --b-bg: 6,8,24; --sig: #FF7A3D; }
+.app[data-cleared="3"] { --b: 28,26,36; --b-bg: 255,246,232; --sig: #E0521A; }
+.app .hud { padding: 28px 36px; color: rgb(var(--b)); }
+.app .hint { opacity: .9; max-width: 44ch; }
+.app .hint::before { content: 'NOTE — '; color: var(--sig); }
+.sheet-frame { position: absolute; inset: 12px; z-index: 9; pointer-events: none; border: 1px solid rgba(var(--b), .26); transition: border-color 1.2s ease;
+  background:
+    repeating-linear-gradient(90deg, rgba(var(--b), .38) 0 1px, transparent 1px 48px) top left / 100% 7px no-repeat,
+    repeating-linear-gradient(90deg, rgba(var(--b), .38) 0 1px, transparent 1px 48px) bottom left / 100% 7px no-repeat,
+    repeating-linear-gradient(180deg, rgba(var(--b), .38) 0 1px, transparent 1px 48px) top left / 7px 100% no-repeat,
+    repeating-linear-gradient(180deg, rgba(var(--b), .38) 0 1px, transparent 1px 48px) top right / 7px 100% no-repeat; }
+.phase-glitch .sheet-frame { opacity: 0; }
+.sheet-frame { transition: opacity 1.2s ease, border-color 1.2s ease; }
+.title-block { position: absolute; right: 12px; bottom: 12px; z-index: 10; display: grid; grid-template-columns: 140px 84px 104px; color: rgb(var(--b)); border-top: 1px solid rgba(var(--b), .32); border-left: 1px solid rgba(var(--b), .32); background: rgba(var(--b-bg), .28); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity .8s ease, color 1.2s ease; }
+.title-block.hide, .phase-glitch .title-block, .hud-wait .title-block { opacity: 0; pointer-events: none; }
+.tb-cell { padding: 7px 10px 8px; border-right: 1px solid rgba(var(--b), .22); border-bottom: 1px solid rgba(var(--b), .22); font-size: 11px; letter-spacing: .08em; text-align: left; white-space: nowrap; }
+.tb-cell small { display: block; font-size: 8.5px; letter-spacing: .14em; opacity: .55; margin-bottom: 3px; }
+button.tb-cell { font: inherit; text-transform: uppercase; color: inherit; background: none; border-top: 0; border-left: 0; cursor: pointer; pointer-events: auto; }
+button.tb-cell:hover, button.tb-cell:focus-visible { background: rgba(var(--b), .08); }
+.tb-dots i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; border: 1px solid currentColor; margin-right: 3px; vertical-align: 1px; }
+.tb-dots i.on { background: var(--sig); border-color: var(--sig); }
+.app .callout2 { color: var(--sig); }
+@media (max-width: 640px) {
+  .title-block { grid-template-columns: 1fr 1fr 1fr; left: 12px; }
+  .app .hud.bottom { padding-bottom: 110px; }
+}
+
+@media (min-width: 641px) { .app .hint { max-width: none; white-space: nowrap; } }
+.hud.top { justify-content: flex-end; }
+.app[data-cleared="2"] { --sig: #B83E12; }
+.app[data-cleared="2"] .callout2 { color: #8a2f10; }
+@media (min-width: 641px) { .hud.bottom .right { margin-right: 344px; } } /* keyboard / reduced-motion buttons clear the title block */
+
+/* hidden UI must not take focus: fade, then drop out of the tab order */
+.hud.bottom.hide, .title-block.hide, .phase-glitch .title-block { visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+@media (prefers-reduced-motion: reduce) {
+  .relief .sub, .door-hint { animation-delay: .3s !important; }
+  .door-hit { transition-delay: .3s; }
+}
+
+/* Cursor: touch light (3D) + hover brackets; the system cursor hides over the 3D scene only */
+.cur-custom canvas:not(.intro-canvas) { cursor: none !important; }
+.cursor-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; overflow: visible; }
+.cursor-fx { color: var(--sig, #FF5A1F); }
+.cursor-fx path { stroke: currentColor; }
+
+/* ================================================================ Type (locked 2026-12-09)
+   Fraunces tells the story and inflates. Two partners for the drafting layer:
+   · play — DM Mono, lowercase notes: round like Fraunces at full SOFT (title block, aim, callouts, hints)
+   · success — B612 Mono, the Airbus cockpit face: crisp uppercase gauges; Fraunces sharpens to meet it */
+@font-face { font-family: 'DM Mono'; src: url('/fonts/DMMono-Light.ttf') format('truetype'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'DM Mono'; src: url('/fonts/DMMono-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'B612 Mono'; src: url('/fonts/B612Mono-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+
+/* the story voice — Fraunces */
+.app .home-link {
+  border: 0; border-radius: 0; padding: 6px 0; background: none !important;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px;
+  font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 400; font-size: 18px;
+}
+.app .relief h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(54px, 8.4vw, 124px); letter-spacing: -0.025em; line-height: .92; font-optical-sizing: auto; }
+.app .relief h2 .rise > span {
+  font-weight: 200; font-variation-settings: 'SOFT' 0, 'WONK' 0;
+  animation-name: rise, inflate; animation-duration: .9s, 1.7s; animation-timing-function: cubic-bezier(.2,.8,.2,1), cubic-bezier(.3,1.5,.4,1); animation-fill-mode: forwards, forwards;
+}
+.app .relief h2 .it { font-style: italic; }
+@keyframes inflate {
+  from { font-weight: 200; font-variation-settings: 'SOFT' 0, 'WONK' 0; }
+  to { font-weight: 600; font-variation-settings: 'SOFT' 0, 'WONK' 0; }
+}
+.app .relief .sub { font-family: 'Fraunces', Georgia, serif; font-size: 21px; font-weight: 380; font-variation-settings: 'SOFT' 0; letter-spacing: -0.005em; line-height: 1.3; max-width: 34ch; text-wrap: pretty; }
+.app .door-hint { font-family: 'Fraunces', Georgia, serif; font-style: italic; text-transform: none; letter-spacing: 0; font-size: 19px; font-weight: 400; }
+.app .hint { font-family: 'Fraunces', Georgia, serif; font-style: italic; text-transform: none; letter-spacing: 0; font-size: 16px; }
+
+/* play · DM Mono notes */
+:is(.mono:not(.hint):not(.door-hint), .lab, .aim-tag, .callout2, button.tb-cell), .app .hint::before { font-family: 'DM Mono', ui-monospace, monospace; text-transform: lowercase; font-weight: 400; font-style: normal; }
+.mono:not(.hint):not(.door-hint) { font-size: 12px; letter-spacing: .01em; }
+.tb-cell { font-size: 12px; letter-spacing: 0; }
+.tb-cell small { font-size: 10px; letter-spacing: .02em; font-weight: 300; }
+.aim-tag { font-size: 11px; letter-spacing: .01em; }
+.callout2 { font-size: 12px; letter-spacing: .02em; }
+.app .hint::before { content: 'note — '; font-size: 12px; letter-spacing: 0; font-weight: 300; }
+
+/* success · B612 Mono gauges */
+.app :is(.relief .eyebrow, .door-label) { font-family: 'B612 Mono', ui-monospace, monospace; text-transform: uppercase; font-weight: 400; font-size: 10.5px; letter-spacing: .14em; }
+.app:is(.phase-done, .phase-leaving) .home-link { font-family: 'B612 Mono', ui-monospace, monospace; font-style: normal; text-transform: uppercase; font-size: 11px; letter-spacing: .1em; text-underline-offset: 6px; }
+
